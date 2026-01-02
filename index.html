@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>DEVO Music Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #030303;
+            --accent: #ff2d55;
+            --nav-bottom: 35px; 
+            --mini-player-bottom: 125px;
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: white;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            touch-action: none; 
+            overscroll-behavior: none;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* --- ОПТИМИЗИРОВАННЫЙ ЖИВОЙ ФОН --- */
+        .bg-layer {
+            position: fixed;
+            inset: -15%;
+            z-index: 0;
+            background-size: cover;
+            background-position: center;
+            filter: blur(80px) brightness(0.45) saturate(1.4); 
+            transition: opacity 1.8s cubic-bezier(0.4, 0, 0.2, 1);
+            background-color: #000;
+            will-change: opacity, transform;
+            transform: translate3d(0,0,0);
+            pointer-events: none;
+        }
+
+        .bg-layer.animate {
+            animation: breathe 25s ease-in-out infinite alternate;
+        }
+
+        .gradient-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            background: radial-gradient(circle at 50% 50%, rgba(255,45,85,0.05), transparent 70%),
+                        linear-gradient(45deg, rgba(0,0,0,0.4), transparent);
+            mix-blend-mode: screen;
+            pointer-events: none;
+            transform: translate3d(0,0,0);
+        }
+
+        @keyframes breathe {
+            0% { transform: scale(1) translate3d(0, 0, 0); }
+            50% { transform: scale(1.1) translate3d(2%, 1%, 0); }
+            100% { transform: scale(1) translate3d(-1%, -1%, 0); }
+        }
+
+        #bg-primary { opacity: 0; z-index: 1; }
+        #bg-secondary { opacity: 0; z-index: 0; }
+
+        .app-container {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* --- СКРОЛЛ КОНТЕНТА --- */
+        .screen {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding-bottom: 215px; 
+            display: none;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y; 
+            overscroll-behavior-y: none;
+            
+            transition: filter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.5s ease;
+            transform-origin: center 30%;
+            will-change: transform, opacity, filter, scroll-position;
+        }
+
+        .screen.active { 
+            display: block; 
+            animation: fadeIn 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        body.player-open .screen.active {
+            filter: blur(12px) brightness(0.7);
+            transform: scale(0.92) translateY(-20px) translate3d(0,0,0);
+            opacity: 0.6;
+            pointer-events: none;
+            touch-action: none;
+        }
+
+        body.player-open .bottom-nav {
+            filter: blur(15px) brightness(0.7);
+            transform: scale(0.9) translateY(20px) translate3d(0,0,0);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .glass {
+            background: rgba(30, 30, 30, 0.4);
+            backdrop-filter: blur(50px);
+            -webkit-backdrop-filter: blur(50px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+            transform: translate3d(0,0,0);
+        }
+
+        .track-card.active-track, .trending-item.active-track {
+            position: relative;
+        }
+
+        .track-card.active-track {
+            background: linear-gradient(90deg, rgba(255, 45, 85, 0.2) 0%, rgba(255, 45, 85, 0.05) 100%) !important;
+            border-radius: 24px !important;
+            border: 1px solid rgba(255, 45, 85, 0.5) !important;
+        }
+        
+        .trending-item.active-track img {
+            border: 3px solid #ff2d55;
+            padding: 4px;
+            transform: scale(1.05);
+        }
+
+        .track-card.active-track h4, .trending-item.active-track span:first-of-type { 
+            color: #ff2d55 !important; 
+        }
+
+        .mood-chip {
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+        .mood-chip.active {
+            background: #fff;
+            color: #000;
+            font-weight: 900;
+            box-shadow: 0 0 15px rgba(255,255,255,0.4);
+        }
+
+        .logo-text { 
+            font-weight: 900; 
+            letter-spacing: -0.02em; 
+            text-transform: uppercase;
+            font-size: 1.85rem;
+        }
+
+        .bottom-nav {
+            position: fixed;
+            bottom: var(--nav-bottom);
+            left: 20px;
+            right: 20px;
+            border-radius: 35px;
+            z-index: 60;
+            height: 70px;
+            transition: filter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.5s ease;
+            transform: translate3d(0,0,0);
+        }
+
+        #mini-player {
+            position: fixed;
+            bottom: var(--mini-player-bottom);
+            left: 20px;
+            right: 20px;
+            z-index: 55;
+            overflow: hidden;
+            transition: transform 0.4s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.3s ease;
+            cursor: pointer;
+            touch-action: pan-x;
+            height: 70px;
+            transform: translate3d(0,0,0);
+        }
+
+        #m-progress-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 3px;
+            background: white;
+            width: 0%;
+            transition: width 0.1s linear;
+            will-change: width;
+        }
+
+        #full-player {
+            background: rgba(0, 0, 0, 0.3); 
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            z-index: 100;
+            position: fixed;
+            top: 100vh;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            transition: top 0.45s cubic-bezier(0.19, 1, 0.22, 1), transform 0.1s ease-out;
+            touch-action: none; 
+            will-change: top, transform;
+        }
+
+        #full-player.open {
+            top: 0;
+        }
+
+        .trending-item { 
+            flex-shrink: 0; 
+            width: 190px;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .truncate-custom {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: block;
+        }
+
+        #toast {
+            position: fixed;
+            top: 50px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-150px);
+            transition: transform 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+            z-index: 200;
+            pointer-events: none;
+        }
+        #toast.show { transform: translateX(-50%) translateY(0); }
+
+        .spinner {
+            border: 3px solid rgba(255,255,255,0.1);
+            border-left-color: #fff;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .swipe-handle {
+            width: 40px;
+            height: 5px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            margin: 12px auto 0;
+        }
+
+        @keyframes vibeBlob {
+            0% { transform: translate3d(0, 0, 0) scale(1); }
+            33% { transform: translate3d(30px, -30px, 0) scale(1.1); }
+            66% { transform: translate3d(-20px, 20px, 0) scale(0.9); }
+            100% { transform: translate3d(0, 0, 0) scale(1); }
+        }
+        .vibe-circle-1 {
+            animation: vibeBlob 7s infinite alternate;
+            will-change: transform;
+        }
+        .vibe-circle-2 {
+            animation: vibeBlob 7s infinite alternate-reverse;
+            will-change: transform;
+        }
+        
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        input[type="text"] {
+            font-size: 16px !important;
+            touch-action: manipulation;
+        }
+
+        @keyframes shimmer-bw {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        #auth-overlay {
+            background: linear-gradient(125deg, #000000, #1c1c1c, #454545, #1c1c1c, #000000);
+            background-size: 300% 300%;
+            animation: shimmer-bw 10s ease infinite;
+        }
+
+        .subscribe-btn.active {
+            background: #ff2d55 !important;
+            color: white !important;
+            border-color: #ff2d55 !important;
+            box-shadow: 0 0 20px rgba(255, 45, 85, 0.4);
+        }
+
+        .artist-header-img {
+            height: 35vh;
+            width: 100%;
+            object-fit: cover;
+            mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="bg-primary" class="bg-layer animate"></div>
+    <div id="bg-secondary" class="bg-layer animate"></div>
+    <div class="gradient-overlay"></div>
+    
+    <div id="toast" class="glass px-8 py-3 rounded-full text-[10px] font-black uppercase tracking-[0.2em]">Скопировано</div>
+
+    <div id="auth-overlay" class="fixed inset-0 z-[1000] flex flex-col items-center justify-center p-8 text-center" style="display: none;">
+        <div class="flex items-center gap-4 mb-12">
+            <h1 class="logo-text">DEVO</h1>
+            <svg class="w-12 h-12 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+        </div>
+
+        <div id="auth-initial" class="w-full max-w-xs space-y-4">
+            <button onclick="showRegister()" class="w-full bg-white text-black font-black py-5 rounded-3xl uppercase tracking-widest text-xs active:scale-95 transition-transform">Новый аккаунт</button>
+            <button onclick="showLogin()" class="w-full glass text-white font-black py-5 rounded-3xl uppercase tracking-widest text-xs active:scale-95 transition-transform">Войти по ключу</button>
+        </div>
+
+        <div id="auth-register" class="w-full max-w-xs hidden space-y-6">
+            <p class="text-[10px] opacity-40 uppercase tracking-widest leading-relaxed">Ваш уникальный ключ. Сохраните его для входа на других устройствах.</p>
+            <div onclick="copyID('reg-id-display')" class="glass p-6 rounded-3xl break-all font-mono text-sm cursor-pointer active:scale-95 transition" id="reg-id-display">Генерация...</div>
+            <button onclick="completeAuth()" class="w-full bg-white text-black font-black py-5 rounded-3xl uppercase tracking-widest text-xs active:scale-95 transition-transform">Я сохранил, войти</button>
+        </div>
+
+        <div id="auth-login" class="w-full max-w-xs hidden space-y-4">
+            <input id="login-id-input" type="text" placeholder="Вставьте ваш ID ключ" class="w-full glass p-5 rounded-3xl outline-none text-center font-mono text-[16px]">
+            <button onclick="performLogin()" class="w-full bg-white text-black font-black py-5 rounded-3xl uppercase tracking-widest text-xs active:scale-95 transition-transform">Загрузить профиль</button>
+            <button onclick="showInitial()" class="w-full text-[10px] opacity-30 uppercase font-bold py-2">Назад</button>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <section id="screen-home" class="screen active">
+            <header class="flex justify-between items-center pt-16 px-6 mb-8">
+                <div class="flex items-center gap-3">
+                    <span class="logo-text">DEVO</span>
+                    <svg class="w-7 h-7 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                </div>
+                <div onclick="copyMyID()" class="glass px-5 py-2.5 rounded-full text-[10px] font-mono opacity-60 max-w-[130px] truncate active:scale-95 transition-transform" id="user-id-display">ID: ...</div>
+            </header>
+            
+            <div class="mb-8">
+                <h3 class="text-[10px] uppercase tracking-[0.5em] font-black mb-4 px-6 opacity-40">Настроение</h3>
+                <div id="mood-selector" class="flex gap-3 px-6 overflow-x-auto scrollbar-hide pb-2"></div>
+            </div>
+
+            <div class="mb-14">
+                <h3 id="trends-title" class="text-[10px] uppercase tracking-[0.5em] font-black mb-6 px-6 opacity-20">Тренды</h3>
+                <div id="trending-list" class="flex gap-5 overflow-x-auto px-6 scrollbar-hide py-4 min-h-[250px]">
+                    <div class="spinner mx-auto self-center"></div>
+                </div>
+            </div>
+
+            <div class="px-6">
+                <h3 class="text-[10px] uppercase tracking-[0.5em] font-black mb-6 opacity-20">Для тебя</h3>
+                <div id="recommend-list" class="space-y-4"></div>
+            </div>
+        </section>
+
+        <section id="screen-search" class="screen p-6">
+            <h3 class="text-3xl font-black mb-8 pt-14">Поиск <span class="text-xs opacity-30 ml-2 align-middle font-normal">Deezer</span></h3>
+            <div class="relative mb-6">
+                <input id="search-input" type="text" placeholder="Трек, артист или Ссылка" class="w-full glass rounded-3xl py-5 px-7 outline-none border-none text-[16px] placeholder-white/30">
+            </div>
+            
+            <div id="search-history-box" class="mb-8 hidden">
+                <p class="text-[9px] uppercase font-black opacity-30 mb-4 tracking-widest">Недавние</p>
+                <div id="search-history" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <div id="search-results" class="space-y-4"></div>
+            <div id="search-loader" class="hidden flex justify-center py-10">
+                <div class="spinner"></div>
+            </div>
+        </section>
+
+        <!-- ARTIST SCREEN -->
+        <section id="screen-artist" class="screen">
+            <div class="relative w-full">
+                <img id="artist-cover" src="" class="artist-header-img bg-zinc-900">
+                <button onclick="switchScreen('search')" class="absolute top-16 left-6 w-10 h-10 glass rounded-full flex items-center justify-center active:scale-90 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path d="M15 19l-7-7 7-7"/></svg>
+                </button>
+            </div>
+            <div class="px-6 -mt-12 relative z-10 mb-8">
+                <div class="flex justify-between items-end mb-4">
+                    <h2 id="artist-name-title" class="text-4xl font-black tracking-tighter">...</h2>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="glass p-4 rounded-[28px]">
+                        <p class="text-[8px] opacity-40 font-black uppercase tracking-widest mb-1">Фанаты DEVO</p>
+                        <p id="devo-subs-count" class="text-xl font-black text-white">0</p>
+                    </div>
+                    <div class="glass p-4 rounded-[28px]">
+                        <p class="text-[8px] opacity-40 font-black uppercase tracking-widest mb-1">Мировой рейтинг</p>
+                        <p id="artist-fans" class="text-xl font-black opacity-80">...</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-4">
+                    <button id="artist-sub-btn" onclick="toggleSubscribeArtist()" class="subscribe-btn bg-white text-black flex-1 py-4 rounded-3xl text-xs font-black uppercase tracking-widest active:scale-95 transition">Подписаться</button>
+                </div>
+            </div>
+            
+            <div class="px-6">
+                <h3 class="text-[10px] uppercase tracking-[0.5em] font-black mb-6 opacity-20">Популярные треки</h3>
+                <div id="artist-tracks-list" class="space-y-4 mb-10"></div>
+                
+                <h3 class="text-[10px] uppercase tracking-[0.5em] font-black mb-6 opacity-20">Альбомы</h3>
+                <div id="artist-albums-list" class="flex gap-4 overflow-x-auto scrollbar-hide pb-4"></div>
+            </div>
+        </section>
+
+        <section id="screen-library" class="screen p-6">
+            <div class="flex justify-between items-end mb-8 pt-14">
+                <h3 class="text-3xl font-black">Твое</h3>
+                <button onclick="logout()" class="text-[10px] font-black uppercase opacity-20 active:opacity-100">Выход</button>
+            </div>
+
+            <div class="mb-10">
+                <h4 class="text-[10px] uppercase font-black opacity-20 tracking-[0.3em] mb-4">Подписки</h4>
+                <div id="subscriptions-list" class="flex gap-4 overflow-x-auto scrollbar-hide pb-2"></div>
+            </div>
+            
+            <div class="mb-10">
+                <h4 class="text-[10px] uppercase font-black opacity-20 tracking-[0.3em] mb-4">Любимое</h4>
+                <div id="favorites-list" class="space-y-4"></div>
+            </div>
+
+            <div>
+                <h4 class="text-[10px] uppercase font-black opacity-20 tracking-[0.3em] mb-4">История</h4>
+                <div id="listen-history-list" class="space-y-4"></div>
+            </div>
+        </section>
+
+        <!-- MINI PLAYER -->
+        <div id="mini-player" class="glass rounded-[32px] p-2 flex items-center gap-3 hidden" onclick="openFullPlayer()">
+            <img id="m-img" src="" class="w-12 h-12 rounded-2xl object-cover pointer-events-none bg-zinc-800">
+            <div class="flex-1 min-w-0 pointer-events-none">
+                <h4 id="m-title" class="text-xs font-bold truncate">...</h4>
+                <p id="m-artist" class="text-[9px] opacity-40 uppercase font-black tracking-widest truncate">...</p>
+            </div>
+            <div class="flex items-center gap-1" onclick="event.stopPropagation()">
+                <button onclick="toggleFavorite(event)" id="m-fav" class="w-10 h-10 flex items-center justify-center rounded-full active:scale-90 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+                </button>
+                <div id="m-play-btn" class="w-11 h-11 relative flex items-center justify-center">
+                    <div id="m-spinner" class="spinner absolute hidden"></div>
+                    <button onclick="togglePlay(event)" class="w-11 h-11 flex items-center justify-center bg-white text-black rounded-full active:scale-90 transition shadow-lg relative z-10">
+                        <svg id="m-icon" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div id="m-progress-bar"></div>
+        </div>
+
+        <!-- FULL PLAYER -->
+        <div id="full-player" class="flex flex-col h-full">
+            <div class="swipe-handle shrink-0"></div>
+            
+            <div class="flex justify-between items-center px-8 pt-6 pb-4 shrink-0">
+                <button onclick="closeFullPlayer()" class="w-12 h-12 glass rounded-2xl flex items-center justify-center active:scale-90 transition transform rotate-90">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path d="M9 5l7 7-7 7"/></svg>
+                </button>
+                <h3 class="text-[10px] font-black uppercase tracking-[0.3em] opacity-30">Сейчас играет</h3>
+                <button id="room-btn" onclick="toggleRoom()" class="w-12 h-12 glass rounded-2xl flex items-center justify-center active:scale-90 transition relative">
+                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                </button>
+            </div>
+
+            <div class="flex-1 flex flex-col justify-between items-center px-8 pb-16 pt-2 overflow-hidden">
+                <div class="flex-1 w-full flex items-center justify-center min-h-0 py-4 pointer-events-none">
+                     <img id="f-img" src="" class="w-auto h-auto max-w-full max-h-full aspect-square rounded-[32px] shadow-[0_20px_60px_rgba(0,0,0,0.6)] object-cover bg-zinc-800 transition-transform duration-500 will-change-transform">
+                </div>
+                
+                <div class="w-full shrink-0 flex flex-col gap-8 mt-4">
+                    <div class="text-center w-full px-4">
+                        <div class="flex justify-between items-center mb-2">
+                             <button id="f-fav" onclick="toggleFavorite(event)" class="w-10 h-10 glass rounded-full flex items-center justify-center active:scale-90 transition mx-auto">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+                            </button>
+                        </div>
+                        <h2 id="f-title" class="text-2xl font-black mb-1 line-clamp-1">...</h2>
+                        <div class="flex items-center justify-center gap-3">
+                            <p id="f-artist" onclick="goToArtistFromPlayer()" class="opacity-40 font-black uppercase tracking-[0.4em] text-[11px] line-clamp-1 cursor-pointer">...</p>
+                            <button id="f-sub" onclick="toggleSubscribe(event)" class="subscribe-btn glass px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest active:scale-95 transition">Подписаться</button>
+                        </div>
+                    </div>
+
+                    <div class="w-full px-2">
+                        <div class="h-1.5 bg-white/10 rounded-full w-full mb-3 relative cursor-pointer group touch-none" id="progress-container" onclick="seek(event)">
+                            <div id="f-progress" class="h-full bg-white rounded-full w-0 relative will-change-transform">
+                                 <div class="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition"></div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between text-[10px] font-black opacity-30 uppercase tracking-[0.2em]">
+                            <span id="f-current">0:00</span>
+                            <span id="f-duration">0:00</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-around w-full px-4">
+                        <button onclick="prevTrack()" class="p-4 active:opacity-50"><svg class="w-9 h-9" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+                        <div class="relative w-20 h-20 flex items-center justify-center">
+                            <div id="f-spinner" class="spinner absolute w-12 h-12 border-4 hidden"></div>
+                            <button onclick="togglePlay()" class="w-20 h-20 bg-white text-black rounded-full flex items-center justify-center shadow-2xl active:scale-90 transition relative z-10">
+                                <svg id="f-icon" class="w-10 h-10" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                            </button>
+                        </div>
+                        <button onclick="nextTrack()" class="p-4 active:opacity-50"><svg class="w-9 h-9" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <nav class="bottom-nav glass flex justify-around items-center px-4">
+            <button onclick="switchScreen('home')" id="nav-home" class="nav-btn active opacity-30 [&.active]:opacity-100 flex flex-col items-center gap-1 active:scale-90 transition-transform">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                <span class="text-[8px] font-black uppercase tracking-tighter">Главная</span>
+            </button>
+            <button onclick="switchScreen('search')" id="nav-search" class="nav-btn opacity-30 [&.active]:opacity-100 flex flex-col items-center gap-1 active:scale-90 transition-transform">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <span class="text-[8px] font-black uppercase tracking-tighter">Поиск</span>
+            </button>
+            <button onclick="switchScreen('library')" id="nav-library" class="nav-btn opacity-30 [&.active]:opacity-100 flex flex-col items-center gap-1 active:scale-90 transition-transform">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+                <span class="text-[8px] font-black uppercase tracking-tighter">Твое</span>
+            </button>
+        </nav>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, increment } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+          apiKey: "AIzaSyAbCEUOCG7HUcoJOavZdcHoQkVYxnOX_ro",
+          authDomain: "devo-music-b2feb.firebaseapp.com",
+          projectId: "devo-music-b2feb",
+          storageBucket: "devo-music-b2feb.firebasestorage.app",
+          messagingSenderId: "29652439944",
+          appId: "1:29652439944:web:c84f3abbda2ca4f86de03d",
+          measurementId: "G-XYLVH6MX99"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        
+        let currentUserId = localStorage.getItem('devo_saved_id'); 
+        let searchTimeout = null;
+        
+        const tg = window.Telegram?.WebApp;
+        if (tg) {
+            tg.ready(); tg.expand(); 
+            const tgUser = tg.initDataUnsafe?.user;
+            if (tgUser?.id) {
+                const tgId = `tg_${tgUser.id}`;
+                if (currentUserId !== tgId) {
+                    currentUserId = tgId;
+                    localStorage.setItem('devo_saved_id', currentUserId);
+                }
+            }
+        }
+
+        let favorites = [];
+        let subscriptions = [];
+        let listenHistory = [];
+        let history = JSON.parse(localStorage.getItem('devo_search_history') || '[]');
+        let currentQueue = [];
+        let currentIndex = -1;
+        const audio = new Audio();
+        audio.preload = 'auto'; 
+        let activeBgLayer = 1;
+        let isLoading = false;
+        let unsubscribeUser = null;
+        let unsubscribeArtistStats = null;
+        let isRoomActive = false;
+        let myVibeTracks = [];
+        let isVibeAvailable = false;
+        let currentArtist = null;
+
+        const miniPlayer = document.getElementById('mini-player');
+        const fullPlayer = document.getElementById('full-player');
+        let touchStart = { x: 0, y: 0 };
+        let isSwipingFullPlayer = false;
+
+        miniPlayer.addEventListener('touchstart', (e) => { touchStart.x = e.touches[0].clientX; }, { passive: true });
+        miniPlayer.addEventListener('touchend', (e) => {
+            const diffX = touchStart.x - e.changedTouches[0].clientX;
+            if (Math.abs(diffX) > 50) diffX > 0 ? nextTrack() : prevTrack();
+        }, { passive: true });
+
+        fullPlayer.addEventListener('touchstart', (e) => {
+            if (e.target.closest('button') || e.target.id === 'progress-container') return;
+            touchStart.y = e.touches[0].clientY; isSwipingFullPlayer = true;
+            fullPlayer.style.transition = 'none';
+        }, { passive: true });
+
+        fullPlayer.addEventListener('touchmove', (e) => {
+            if (!isSwipingFullPlayer) return;
+            const diffY = e.touches[0].clientY - touchStart.y;
+            if (diffY > 0) fullPlayer.style.transform = `translate3d(0, ${diffY}px, 0)`;
+        }, { passive: false });
+
+        fullPlayer.addEventListener('touchend', (e) => {
+            if (!isSwipingFullPlayer) return;
+            isSwipingFullPlayer = false;
+            const diffY = e.changedTouches[0].clientY - touchStart.y;
+            fullPlayer.style.transition = 'top 0.45s cubic-bezier(0.19, 1, 0.22, 1), transform 0.3s ease-out';
+            if (diffY > 120) {
+                closeFullPlayer();
+                setTimeout(() => { fullPlayer.style.transform = 'translate3d(0,0,0)'; }, 450);
+            } else {
+                fullPlayer.style.transform = 'translate3d(0,0,0)';
+            }
+        }, { passive: true });
+        
+        window.showInitial = () => {
+            document.getElementById('auth-initial').classList.remove('hidden');
+            document.getElementById('auth-register').classList.add('hidden');
+            document.getElementById('auth-login').classList.add('hidden');
+        };
+
+        window.showRegister = () => {
+            document.getElementById('auth-initial').classList.add('hidden');
+            document.getElementById('auth-register').classList.remove('hidden');
+            if (auth.currentUser) setupNewUser(auth.currentUser.uid);
+            else signInAnonymously(auth).then(cred => setupNewUser(cred.user.uid));
+        };
+
+        function setupNewUser(uid) {
+            currentUserId = uid;
+            document.getElementById('reg-id-display').innerText = uid;
+            localStorage.setItem('devo_saved_id', uid);
+        }
+
+        window.showLogin = () => {
+            document.getElementById('auth-initial').classList.add('hidden');
+            document.getElementById('auth-login').classList.remove('hidden');
+        };
+
+        window.performLogin = async () => {
+            const inputId = document.getElementById('login-id-input').value.trim();
+            if (inputId.length > 5) {
+                currentUserId = inputId;
+                localStorage.setItem('devo_saved_id', inputId);
+                if (!auth.currentUser) await signInAnonymously(auth);
+                initializeUserData(); hideAuthOverlay(); showToast("Профиль загружен");
+            } else showToast("Неверный формат ID");
+        };
+
+        function hideAuthOverlay() {
+            const overlay = document.getElementById('auth-overlay');
+            overlay.style.opacity = '0';
+            setTimeout(() => overlay.style.display = 'none', 600);
+        }
+
+        window.completeAuth = () => {
+            if (currentUserId) {
+                localStorage.setItem('devo_saved_id', currentUserId);
+                initializeUserData(); hideAuthOverlay();
+            }
+        };
+
+        window.logout = () => { auth.signOut(); localStorage.removeItem('devo_saved_id'); location.reload(); };
+
+        onAuthStateChanged(auth, (u) => {
+            if (currentUserId) {
+                if (!u) signInAnonymously(auth);
+                hideAuthOverlay(); initializeUserData();
+            } else {
+                document.getElementById('auth-overlay').style.display = 'flex';
+                document.getElementById('auth-overlay').style.opacity = '1';
+            }
+        });
+
+        function initializeUserData() {
+            if (!currentUserId) return;
+            document.getElementById('user-id-display').innerText = `ID: ${currentUserId.substring(0,8)}...`;
+            if (unsubscribeUser) unsubscribeUser();
+            unsubscribeUser = onSnapshot(doc(db, 'users', currentUserId), (snap) => {
+                const data = snap.exists() ? snap.data() : {};
+                favorites = data.favorites || [];
+                subscriptions = data.subscriptions || [];
+                listenHistory = data.history || [];
+                renderFavorites(); renderListenHistory(); renderSubscriptions(); calculateMyVibe(); updateUI();
+                
+                // Если мы сейчас в профиле артиста, обновим кнопку подписки
+                if (currentArtist) {
+                    const isSubbed = subscriptions.some(s => s.id === currentArtist.id);
+                    const subBtn = document.getElementById('artist-sub-btn');
+                    subBtn.innerText = isSubbed ? 'Вы подписаны' : 'Подписаться';
+                    subBtn.classList.toggle('active', isSubbed);
+                }
+            });
+            initMoods(); loadTrending('0'); loadRecommendations(); renderHistory();
+        }
+
+        window.fetchDeezer = (url, callback) => {
+            const cb = 'dz_' + Math.random().toString(36).slice(2, 10);
+            window[cb] = (d) => { callback(d); delete window[cb]; document.getElementById(cb)?.remove(); };
+            const s = document.createElement('script');
+            s.id = cb;
+            s.src = `${url}${url.includes('?') ? '&' : '?'}output=jsonp&callback=${cb}`;
+            document.body.appendChild(s);
+        };
+
+        const MOODS = [
+            { id: '0', name: 'Все', q: '' },
+            { id: 'pop', name: 'Поп', q: 'pop' },
+            { id: 'rap', name: 'Рэп', q: 'rap' },
+            { id: 'rock', name: 'Рок', q: 'rock' },
+            { id: 'dance', name: 'Дэнс', q: 'dance' },
+            { id: 'chill', name: 'Чилл', q: 'chill' },
+            { id: 'sad', name: 'Грусть', q: 'sad' },
+            { id: 'workout', name: 'Спорт', q: 'workout' },
+            { id: 'lofi', name: 'Lo-Fi', q: 'lofi' },
+            { id: 'metal', name: 'Метал', q: 'metal' }
+        ];
+
+        function initMoods() {
+            document.getElementById('mood-selector').innerHTML = MOODS.map(m => `
+                <button onclick="selectMood('${m.id}', '${m.q}', this)" class="mood-chip px-5 py-2.5 rounded-full glass text-[11px] font-bold ${m.id === '0' ? 'active' : ''} active:scale-95">
+                    ${m.name}
+                </button>
+            `).join('');
+        }
+
+        window.selectMood = (id, query, btn) => {
+            document.querySelectorAll('.mood-chip').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('trending-list').innerHTML = '<div class="spinner mx-auto self-center"></div>';
+            if (id === '0') {
+                document.getElementById('trends-title').innerText = "Тренды";
+                loadTrending('0');
+            } else {
+                document.getElementById('trends-title').innerText = btn.innerText;
+                loadMoodTracks(query);
+            }
+        };
+
+        function loadTrending(chartId) {
+            fetchDeezer(`https://api.deezer.com/chart/${chartId}/tracks?limit=30`, (data) => {
+                window.trendingTracks = data.data.map(t => ({...t, source: 'deezer'}));
+                renderTrending(window.trendingTracks);
+            });
+        }
+
+        function loadMoodTracks(query) {
+             fetchDeezer(`https://api.deezer.com/search?q=${query}&limit=40`, (data) => {
+                window.trendingTracks = data.data.map(t => ({...t, source: 'deezer'}));
+                renderTrending(window.trendingTracks);
+            });
+        }
+
+        function calculateMyVibe() {
+            const pool = [...favorites, ...listenHistory];
+            if (pool.length < 2) return;
+            const artistCounts = {};
+            pool.forEach(track => {
+                const name = track.artist.name;
+                artistCounts[name] = (artistCounts[name] || 0) + (favorites.find(f => f.id === track.id) ? 3 : 1);
+            });
+            const sorted = Object.entries(artistCounts).sort((a,b) => b[1] - a[1]);
+            if(sorted.length > 0) {
+                isVibeAvailable = true;
+                fetchDeezer(`https://api.deezer.com/search?q=artist:"${sorted[0][0]}"&limit=50`, (data) => {
+                     myVibeTracks = data.data.map(t => ({...t, source: 'deezer'})).sort(() => Math.random() - 0.5);
+                });
+            }
+        }
+
+        window.playMyVibe = () => {
+            if (myVibeTracks.length > 0) {
+                currentQueue = myVibeTracks; currentIndex = 0; loadTrack(currentQueue[0]);
+                showToast("Ваша волна запущена");
+            } else showToast("Слушайте больше музыки");
+        };
+
+        function renderTrending(tracks) {
+             const currentId = currentQueue[currentIndex]?.id;
+             // Получаем текущую обложку для синхронизации фона карточки
+             const currentImg = currentQueue[currentIndex]?.album.cover_xl || currentQueue[currentIndex]?.album.cover_medium || (tracks && tracks[0]?.album.cover_medium) || '';
+             
+             // Обновленный стиль "Мой Vibe" — теперь он синхронизирован с живым фоном
+             const blobStyle = `background-image: url('${currentImg}'); background-size: cover; background-position: center; filter: blur(40px) brightness(0.6) saturate(1.8); transition: background-image 1.2s cubic-bezier(0.4, 0, 0.2, 1); will-change: background-image; transform: translate3d(0,0,0);`;
+
+             const vibeHTML = `
+                <div class="trending-item active:scale-95 transition" onclick="playMyVibe()">
+                    <div class="w-full aspect-square rounded-[42px] mb-4 relative overflow-hidden bg-black/50 border border-white/10 group z-0">
+                        <!-- Динамические слои фона карточки, синхронизированные с фоном приложения -->
+                        <div id="vibe-blob-1" class="absolute inset-[-20%] rounded-full vibe-circle-1 mix-blend-screen opacity-70" style="${blobStyle}"></div>
+                        <div id="vibe-blob-2" class="absolute inset-[-20%] rounded-full vibe-circle-2 mix-blend-screen opacity-50" style="${blobStyle} animation-delay: -3s;"></div>
+                        
+                        <!-- Контент поверх синхронизированного фона -->
+                        <div class="absolute inset-0 flex flex-col items-center justify-center z-10 backdrop-blur-[2px]">
+                            <div class="p-3 bg-white/10 rounded-full mb-2 backdrop-blur-md border border-white/20"><svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg></div>
+                            <h3 class="text-xl font-black italic tracking-tighter text-white leading-none text-center">МОЙ<br>VIBE</h3>
+                        </div>
+                    </div>
+                     <div class="px-2"><span class="text-[13px] font-bold">Персональный микс</span><span class="text-[10px] opacity-30 uppercase font-black truncate-custom block">AI Selection</span></div>
+                </div>`;
+            const tracksHTML = tracks.map((t, i) => `
+                <div class="trending-item active:scale-95 transition ${t.id == currentId ? 'active-track' : ''}" data-id="${t.id}" onclick="playFromList('trending', ${i})">
+                    <img src="${t.album.cover_medium}" loading="lazy" class="w-full aspect-square rounded-[42px] mb-4 shadow-2xl object-cover transition-all bg-zinc-800">
+                    <div class="px-2">
+                        <span class="text-[13px] font-bold truncate-custom">${t.title}</span>
+                        <span class="text-[10px] opacity-30 uppercase font-black truncate-custom" onclick="event.stopPropagation(); openArtist(${t.artist.id})">${t.artist.name}</span>
+                    </div>
+                </div>`).join('');
+            document.getElementById('trending-list').innerHTML = vibeHTML + tracksHTML; updateUI();
+        }
+
+        function loadRecommendations() {
+            fetchDeezer('https://api.deezer.com/search?q=top+hits&limit=25', (data) => {
+                window.recommendTracks = data.data.map(t => ({...t, source: 'deezer'}));
+                renderTracks('recommend-list', window.recommendTracks, 'recommend'); updateUI();
+            });
+        }
+
+        function renderTracks(containerId, tracks, type) {
+            const currentId = currentQueue[currentIndex]?.id;
+            document.getElementById(containerId).innerHTML = tracks.map((t, i) => `
+                <div class="p-4 flex items-center gap-5 track-card active:scale-95 transition ${t.id == currentId ? 'active-track' : ''}" data-id="${t.id}" onclick="playFromList('${type}', ${i})">
+                    <img src="${t.album.cover_medium}" loading="lazy" class="w-14 h-14 rounded-2xl object-cover bg-zinc-800">
+                    <div class="flex-1 min-w-0">
+                        <h4 class="text-sm font-bold truncate-custom">${t.title}</h4>
+                        <div class="flex items-center gap-2">
+                            ${t.explicit_lyrics ? '<span class="text-[8px] border border-white/30 px-1 rounded text-white/50 font-bold">E</span>' : ''}
+                            <p class="text-[10px] opacity-30 uppercase font-black truncate-custom" onclick="event.stopPropagation(); openArtist(${t.artist.id})">${t.artist.name}</p>
+                        </div>
+                    </div>
+                </div>`).join('');
+        }
+
+        window.openArtist = (artistId) => {
+            switchScreen('artist');
+            document.getElementById('artist-tracks-list').innerHTML = '<div class="spinner mx-auto"></div>';
+            document.getElementById('artist-albums-list').innerHTML = '';
+            
+            fetchDeezer(`https://api.deezer.com/artist/${artistId}`, (data) => {
+                currentArtist = data;
+                document.getElementById('artist-name-title').innerText = data.name;
+                document.getElementById('artist-cover').src = data.picture_xl || data.picture_big;
+                document.getElementById('artist-fans').innerText = new Intl.NumberFormat('ru-RU').format(data.nb_fan);
+
+                const isSubbed = subscriptions.some(s => s.id === data.id);
+                document.getElementById('artist-sub-btn').innerText = isSubbed ? 'Вы подписаны' : 'Подписаться';
+                document.getElementById('artist-sub-btn').classList.toggle('active', isSubbed);
+
+                if(unsubscribeArtistStats) unsubscribeArtistStats();
+                unsubscribeArtistStats = onSnapshot(doc(db, 'artist_stats', artistId.toString()), (snap) => {
+                    const stats = snap.exists() ? snap.data() : { subs: 0 };
+                    document.getElementById('devo-subs-count').innerText = new Intl.NumberFormat('ru-RU').format(stats.subs || 0);
+                });
+            });
+
+            fetchDeezer(`https://api.deezer.com/artist/${artistId}/top?limit=20`, (data) => {
+                window.artistTracks = data.data.map(t => ({...t, source: 'deezer'}));
+                renderTracks('artist-tracks-list', window.artistTracks, 'artist');
+            });
+
+            fetchDeezer(`https://api.deezer.com/artist/${artistId}/albums?limit=15`, (data) => {
+                document.getElementById('artist-albums-list').innerHTML = data.data.map(a => `
+                    <div class="flex-shrink-0 w-32 active:scale-95 transition" onclick="searchFor('${a.title}')">
+                        <img src="${a.cover_medium}" class="w-32 h-32 rounded-3xl mb-2 object-cover bg-zinc-800">
+                        <p class="text-[10px] font-bold truncate-custom">${a.title}</p>
+                        <p class="text-[8px] opacity-40 font-black uppercase">${a.release_date.split('-')[0]}</p>
+                    </div>
+                `).join('');
+            });
+        };
+
+        window.toggleSubscribeArtist = async () => {
+            if (!currentArtist || !currentUserId) return;
+            const exists = subscriptions.find(s => s.id === currentArtist.id);
+            const updated = exists ? subscriptions.filter(s => s.id !== currentArtist.id) : [...subscriptions, currentArtist];
+            
+            await setDoc(doc(db, 'users', currentUserId), { subscriptions: updated }, { merge: true });
+            
+            const statsRef = doc(db, 'artist_stats', currentArtist.id.toString());
+            await setDoc(statsRef, { 
+                subs: increment(exists ? -1 : 1),
+                name: currentArtist.name 
+            }, { merge: true });
+
+            showToast(exists ? "Отписались" : "Вы стали фанатом DEVO!");
+        };
+
+        window.playFromList = (type, idx) => {
+            if (type === 'trending') currentQueue = window.trendingTracks;
+            else if (type === 'recommend') currentQueue = window.recommendTracks;
+            else if (type === 'search') currentQueue = window.searchTracks;
+            else if (type === 'fav') currentQueue = favorites;
+            else if (type === 'history') currentQueue = listenHistory;
+            else if (type === 'artist') currentQueue = window.artistTracks;
+            currentIndex = idx; loadTrack(currentQueue[currentIndex]);
+        };
+
+        async function loadTrack(track) {
+            setLoading(true);
+            document.getElementById('mini-player').classList.remove('hidden', 'opacity-0');
+            updateUI(); addToHistory(track);
+            const bgUrl = track.album.cover_xl || track.album.cover_medium;
+            
+            // Синхронизируем фон карточки "Мой Vibe" при смене трека
+            const v1 = document.getElementById('vibe-blob-1'), v2 = document.getElementById('vibe-blob-2');
+            if(v1 && v2) {
+                v1.style.backgroundImage = v2.style.backgroundImage = `url('${bgUrl}')`;
+            }
+
+            const l1 = document.getElementById('bg-primary'), l2 = document.getElementById('bg-secondary');
+            const img = new Image(); img.src = bgUrl;
+            img.onload = () => {
+                if (activeBgLayer === 1) { l2.style.backgroundImage = `url('${bgUrl}')`; l2.style.opacity = '1'; l1.style.opacity = '0'; activeBgLayer = 2; }
+                else { l1.style.backgroundImage = `url('${bgUrl}')`; l1.style.opacity = '1'; l2.style.opacity = '0'; activeBgLayer = 1; }
+            };
+
+            if (track.preview) { audio.src = track.preview; try { await audio.play(); } catch(e){} }
+            setLoading(false);
+        }
+
+        async function addToHistory(track) {
+            if (!currentUserId) return;
+            const updated = [track, ...listenHistory.filter(t => t.id !== track.id)].slice(0, 30);
+            await setDoc(doc(db, 'users', currentUserId), { history: updated }, { merge: true });
+        }
+
+        function setLoading(loading) {
+            isLoading = loading;
+            const elements = ['m-spinner', 'f-spinner', 'm-icon', 'f-icon'];
+            const [mS, fS, mI, fI] = elements.map(id => document.getElementById(id));
+            if (loading) {
+                if (mS) mS.classList.remove('hidden'); if (fS) fS.classList.remove('hidden');
+                if (mI) mI.style.opacity = '0'; if (fI) fI.style.opacity = '0';
+            } else {
+                if (mS) mS.classList.add('hidden'); if (fS) fS.classList.add('hidden');
+                if (mI) mI.style.opacity = '1'; if (fI) fI.style.opacity = '1';
+            }
+        }
+
+        window.togglePlay = (e) => { e?.stopPropagation(); if (!isLoading) audio.paused ? audio.play() : audio.pause(); };
+        audio.onplay = () => updatePlayIcons(false);
+        audio.onpause = () => updatePlayIcons(true);
+        audio.onended = () => nextTrack();
+
+        function updatePlayIcons(paused) {
+            const path = paused ? '<path d="M8 5v14l11-7z"/>' : '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+            document.getElementById('m-icon').innerHTML = document.getElementById('f-icon').innerHTML = path;
+        }
+
+        window.nextTrack = () => currentIndex < currentQueue.length - 1 && loadTrack(currentQueue[++currentIndex]);
+        window.prevTrack = () => currentIndex > 0 && loadTrack(currentQueue[--currentIndex]);
+
+        function updateUI() {
+            if (currentIndex === -1) return;
+            const t = currentQueue[currentIndex], isFav = favorites.some(f => f.id === t.id);
+            const isSubbed = subscriptions.some(s => s.id === t.artist.id);
+            
+            document.getElementById('m-title').innerText = document.getElementById('f-title').innerText = t.title;
+            document.getElementById('m-artist').innerText = document.getElementById('f-artist').innerText = t.artist.name;
+            document.getElementById('m-img').src = t.album.cover_medium;
+            document.getElementById('f-img').src = t.album.cover_xl || t.album.cover_medium;
+            
+            const subBtn = document.getElementById('f-sub');
+            if (subBtn) {
+                subBtn.innerText = isSubbed ? 'Вы подписаны' : 'Подписаться';
+                subBtn.classList.toggle('active', isSubbed);
+            }
+
+            [document.getElementById('f-fav'), document.getElementById('m-fav')].forEach(btn => {
+                if (!btn) return; const svg = btn.querySelector('svg');
+                svg.style.fill = isFav ? '#ff2d55' : 'none'; svg.style.stroke = isFav ? '#ff2d55' : 'currentColor';
+            });
+            document.querySelectorAll('.track-card, .trending-item').forEach(c => c.classList.toggle('active-track', c.dataset.id == t.id));
+        }
+
+        window.seek = (e) => {
+            if (!audio.duration) return; const rect = e.currentTarget.getBoundingClientRect();
+            audio.currentTime = ((e.clientX - rect.left) / rect.width) * audio.duration;
+        };
+
+        function updateProgress() {
+            if (audio.duration) {
+                const pct = (audio.currentTime / audio.duration) * 100;
+                document.getElementById('m-progress-bar').style.width = document.getElementById('f-progress').style.width = pct + '%';
+                document.getElementById('f-current').innerText = formatTime(audio.currentTime);
+                document.getElementById('f-duration').innerText = formatTime(audio.duration);
+            }
+            requestAnimationFrame(updateProgress);
+        }
+        requestAnimationFrame(updateProgress);
+
+        function formatTime(s) { const m = Math.floor(s/60), sc = Math.floor(s%60); return `${m}:${sc < 10 ? '0' : ''}${sc}`; }
+
+        function renderHistory() {
+            const box = document.getElementById('search-history-box');
+            if (history.length === 0) { box.classList.add('hidden'); return; }
+            box.classList.remove('hidden');
+            document.getElementById('search-history').innerHTML = history.slice(0, 5).map(h => `<div class="glass px-4 py-2 rounded-full text-[10px] font-bold uppercase cursor-pointer" onclick="searchFor('${h}')">${h}</div>`).join('');
+        }
+
+        window.searchFor = (query) => { 
+            switchScreen('search');
+            document.getElementById('search-input').value = query; 
+            triggerSearch(query); 
+        };
+        
+        document.getElementById('search-input').addEventListener('input', (e) => {
+            const q = e.target.value.trim();
+            clearTimeout(searchTimeout);
+            if (q.length >= 2) searchTimeout = setTimeout(() => triggerSearch(q), 500);
+        });
+
+        async function triggerSearch(q) {
+            if (q.length < 2) return;
+            if (!history.includes(q)) {
+                history.unshift(q); history = history.slice(0, 10);
+                localStorage.setItem('devo_search_history', JSON.stringify(history)); renderHistory();
+            }
+            document.getElementById('search-results').innerHTML = '';
+            document.getElementById('search-loader').classList.remove('hidden');
+            fetchDeezer(`https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=30`, (data) => {
+                window.searchTracks = data.data.map(t => ({...t, source: 'deezer'}));
+                document.getElementById('search-loader').classList.add('hidden');
+                renderTracks('search-results', window.searchTracks, 'search');
+            });
+        }
+
+        window.openFullPlayer = () => {
+            document.body.classList.add('player-open'); document.getElementById('full-player').classList.add('open');
+            document.getElementById('mini-player').classList.add('opacity-0');
+            setTimeout(() => document.getElementById('mini-player').classList.add('hidden'), 300);
+        };
+        window.closeFullPlayer = () => {
+            document.body.classList.remove('player-open'); document.getElementById('full-player').classList.remove('open');
+            document.getElementById('mini-player').classList.remove('hidden');
+            setTimeout(() => document.getElementById('mini-player').classList.remove('opacity-0'), 10);
+        };
+
+        window.copyID = (id) => copyToClipboard(document.getElementById(id).innerText);
+        window.copyMyID = () => currentUserId && copyToClipboard(currentUserId);
+        function copyToClipboard(text) {
+            const el = document.createElement('textarea'); el.value = text;
+            document.body.appendChild(el); el.select(); document.execCommand('copy');
+            document.body.removeChild(el); showToast("Скопировано");
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast'); t.innerText = msg; t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2000);
+        }
+
+        window.switchScreen = (id) => {
+            document.querySelectorAll('.screen, .nav-btn').forEach(x => x.classList.remove('active'));
+            const s = document.getElementById(`screen-${id}`);
+            if(s) s.classList.add('active');
+            const n = document.getElementById(`nav-${id}`);
+            if(n) n.classList.add('active');
+        };
+
+        window.toggleFavorite = async (e) => {
+            e.stopPropagation(); if (!currentUserId || currentIndex === -1) return;
+            const t = currentQueue[currentIndex], exists = favorites.find(f => f.id === t.id);
+            const updated = exists ? favorites.filter(f => f.id !== t.id) : [...favorites, t];
+            await setDoc(doc(db, 'users', currentUserId), { favorites: updated }, { merge: true });
+        };
+
+        window.toggleSubscribe = async (e) => {
+            e.stopPropagation(); if (!currentUserId || currentIndex === -1) return;
+            const artist = currentQueue[currentIndex].artist;
+            const exists = subscriptions.find(s => s.id === artist.id);
+            const updated = exists ? subscriptions.filter(s => s.id !== artist.id) : [...subscriptions, artist];
+            await setDoc(doc(db, 'users', currentUserId), { subscriptions: updated }, { merge: true });
+            const statsRef = doc(db, 'artist_stats', artist.id.toString());
+            await setDoc(statsRef, { subs: increment(exists ? -1 : 1), name: artist.name }, { merge: true });
+            showToast(exists ? "Отписались" : "Подписались");
+        };
+
+        window.renderFavorites = () => renderTracks('favorites-list', favorites, 'fav');
+        window.renderSubscriptions = () => {
+            const container = document.getElementById('subscriptions-list');
+            if (subscriptions.length === 0) {
+                container.innerHTML = '<div class="opacity-10 py-4 text-[9px] font-black uppercase">Нет подписок</div>';
+                return;
+            }
+            container.innerHTML = subscriptions.map(s => `
+                <div class="flex flex-col items-center gap-2 flex-shrink-0 w-20 active:scale-95 transition" onclick="openArtist(${s.id})">
+                    <div class="w-16 h-16 rounded-full bg-zinc-800 overflow-hidden border border-white/10">
+                        <img src="${s.picture_medium || 'https://api.deezer.com/artist/'+s.id+'/image'}" class="w-full h-full object-cover">
+                    </div>
+                    <span class="text-[9px] font-black uppercase tracking-tighter truncate w-full text-center opacity-60">${s.name}</span>
+                </div>
+            `).join('');
+        };
+        window.renderListenHistory = () => renderTracks('listen-history-list', listenHistory, 'history');
+        window.goToArtistFromPlayer = () => {
+            if (currentIndex === -1) return;
+            closeFullPlayer(); openArtist(currentQueue[currentIndex].artist.id);
+        };
+    </script>
+</body>
+</html>
